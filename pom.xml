@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.enn.memory.gateway</groupId>
+    <artifactId>ai-enn-memory-gateway</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>ai-enn-memory-gateway</name>
+
+    <parent>
+        <groupId>top.rdfa.framework</groupId>
+        <artifactId>rdfa-dependencies-bom</artifactId>
+        <version>1.8.3-RELEASE</version>
+    </parent>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <maven.compiler.source>1.8</maven.compiler.source>
+        <maven.compiler.target>1.8</maven.compiler.target>
+        <java.version>1.8</java.version>
+
+        <rdfa.framework.version>1.8.3-RELEASE</rdfa.framework.version>
+    </properties>
+
+    <distributionManagement>
+        <repository>
+            <id>maven-releases</id>
+            <url>http://nexus.enncloud.cn/repository/releases/</url>
+        </repository>
+        <snapshotRepository>
+            <id>maven-snapshots</id>
+            <url>http://nexus.enncloud.cn/repository/snapshots/</url>
+        </snapshotRepository>
+    </distributionManagement>
+
+    <repositories>
+        <repository>
+            <id>maven-releases</id>
+            <url>http://nexus.enncloud.cn/repository/releases/</url>
+        </repository>
+        <repository>
+            <id>maven-snapshots</id>
+            <url>http://nexus.enncloud.cn/repository/snapshots/</url>
+        </repository>
+    </repositories>
+
+    <modules>
+            <module>ai-enn-memory-gateway-web</module>
+            <module>ai-enn-memory-gateway-common</module>
+            <module>ai-enn-memory-gateway-dal</module>
+            <module>ai-enn-memory-gateway-integration</module>
+            <module>ai-enn-memory-gateway-processor</module>
+            <module>ai-enn-memory-gateway-facade</module>
+            <module>ai-enn-memory-gateway-starter</module>
+            <module>ai-enn-memory-gateway-service</module>
+            <module>ai-enn-memory-gateway-client</module>
+    </modules>
+
+    <dependencies>
+        <dependency>
+            <groupId>top.rdfa.framework</groupId>
+            <artifactId>rdfa-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.enn.memory.gateway</groupId>
+                <artifactId>ai-enn-memory-gateway-web</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.enn.memory.gateway</groupId>
+                <artifactId>ai-enn-memory-gateway-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.enn.memory.gateway</groupId>
+                <artifactId>ai-enn-memory-gateway-dal</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.enn.memory.gateway</groupId>
+                <artifactId>ai-enn-memory-gateway-integration</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.enn.memory.gateway</groupId>
+                <artifactId>ai-enn-memory-gateway-processor</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.enn.memory.gateway</groupId>
+                <artifactId>ai-enn-memory-gateway-facade</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.enn.memory.gateway</groupId>
+                <artifactId>ai-enn-memory-gateway-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.enn.memory.gateway</groupId>
+                <artifactId>ai-enn-memory-gateway-service</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.enn.memory.gateway</groupId>
+                <artifactId>ai-enn-memory-gateway-client</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.enn.memory.gateway</groupId>
+                <artifactId>ai-enn-memory-gateway-core-service</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.enn.memory.gateway</groupId>
+                <artifactId>ai-enn-memory-gateway-biz-service</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- rdfa framework -->
+            <dependency>
+                <groupId>top.rdfa.framework</groupId>
+                <artifactId>rdfa-bom</artifactId>
+                <version>${rdfa.framework.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+            </plugin>
+
+            <!-- add TestableMock plugin -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <forkNode implementation="org.apache.maven.plugin.surefire.extensions.SurefireForkNodeFactory"/>
+                    <argLine> -javaagent:${settings.localRepository}/com/alibaba/testable/testable-agent/${testable.version}/testable-agent-${testable.version}.jar</argLine>
+                </configuration>
+            </plugin>
+
+        </plugins>
+
+
+    </build>
+
+</project>

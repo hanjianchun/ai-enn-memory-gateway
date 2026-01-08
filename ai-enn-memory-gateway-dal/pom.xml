@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.enn.memory.gateway</groupId>
+        <artifactId>ai-enn-memory-gateway</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>ai-enn-memory-gateway-dal</artifactId>
+    <packaging>jar</packaging>
+    <name>ai-enn-memory-gateway-dal</name>
+
+    <dependencies>
+        <!-- Project Dependencies -->
+        <dependency>
+            <groupId>com.enn.memory.gateway</groupId>
+            <artifactId>ai-enn-memory-gateway-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>top.rdfa.framework</groupId>
+            <artifactId>rdfa-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!--apollo-->
+        <dependency>
+            <groupId>top.rdfa.framework</groupId>
+            <artifactId>rdfa-cfg-ucm2</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- 加解密-->
+
+        <!-- datasources-->
+    </dependencies>
+
+</project>
