@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.enn.memory.dal.mapper.MemoryRecordMapper">
+
+    <!--
+        MyBatis-Plus BaseMapper 已提供基础 CRUD 方法:
+        - insert(T entity)
+        - deleteById(Serializable id)
+        - updateById(T entity)
+        - selectById(Serializable id)
+        - selectList(Wrapper<T> queryWrapper)
+        - selectPage(IPage<T> page, Wrapper<T> queryWrapper)
+        - count()
+        - 等等...
+
+        此文件保留用于定义自定义 SQL 查询方法。
+        如需添加自定义查询，请在下方添加。
+    -->
+
+</mapper>

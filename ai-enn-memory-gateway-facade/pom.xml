@@ -13,15 +13,29 @@
     <packaging>jar</packaging>
     <name>ai-enn-memory-gateway-facade</name>
 
+
     <dependencies>
         <!-- Project Dependencies -->
         <dependency>
             <groupId>com.enn.memory.gateway</groupId>
-            <artifactId>ai-enn-memory-gateway-core-service</artifactId>
+            <artifactId>ai-enn-memory-gateway-common</artifactId>
         </dependency>
         <dependency>
             <groupId>com.enn.memory.gateway</groupId>
             <artifactId>ai-enn-memory-gateway-client</artifactId>
+        </dependency>
+
+        <!-- Jakarta Validation for DTO validation -->
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
+
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
         </dependency>
 
     </dependencies>

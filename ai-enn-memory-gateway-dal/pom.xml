@@ -19,21 +19,31 @@
             <groupId>com.enn.memory.gateway</groupId>
             <artifactId>ai-enn-memory-gateway-common</artifactId>
         </dependency>
+
+        <!-- MyBatis-Plus Spring Boot Starter -->
         <dependency>
-            <groupId>top.rdfa.framework</groupId>
-            <artifactId>rdfa-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <!--apollo-->
-        <dependency>
-            <groupId>top.rdfa.framework</groupId>
-            <artifactId>rdfa-cfg-ucm2</artifactId>
-            <scope>test</scope>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-boot-starter</artifactId>
         </dependency>
 
-        <!-- 加解密-->
+        <!-- PostgreSQL Driver -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+        </dependency>
 
-        <!-- datasources-->
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
 </project>

@@ -15,9 +15,20 @@
 
     <dependencies>
         <!-- Project Dependencies -->
+
+        <!-- Lombok -->
         <dependency>
-            <groupId>top.rdfa.framework</groupId>
-            <artifactId>rdfa-core</artifactId>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
         </dependency>
+
+        <!-- Spring Boot Starter Web (用于异常处理器) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- Spring AI Temporarily disabled due to version conflicts -->
     </dependencies>
 </project>

@@ -15,14 +15,13 @@
 
     <dependencies>
         <!-- Project Dependencies -->
-
         <dependency>
             <groupId>com.enn.memory.gateway</groupId>
             <artifactId>ai-enn-memory-gateway-core-service</artifactId>
         </dependency>
         <dependency>
-            <groupId>top.rdfa.framework</groupId>
-            <artifactId>rdfa-test</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

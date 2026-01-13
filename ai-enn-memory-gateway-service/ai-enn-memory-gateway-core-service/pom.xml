@@ -23,21 +23,33 @@
             <groupId>com.enn.memory.gateway</groupId>
             <artifactId>ai-enn-memory-gateway-common</artifactId>
         </dependency>
+        <!-- Integration module for ChatAIService -->
         <dependency>
-            <groupId>top.rdfa.framework</groupId>
-            <artifactId>rdfa-log-api</artifactId>
+            <groupId>com.enn.memory.gateway</groupId>
+            <artifactId>ai-enn-memory-gateway-integration</artifactId>
+        </dependency>
+        <!-- Facade module for DTOs -->
+        <dependency>
+            <groupId>com.enn.memory.gateway</groupId>
+            <artifactId>ai-enn-memory-gateway-facade</artifactId>
         </dependency>
         <dependency>
-            <groupId>top.rdfa.framework</groupId>
-            <artifactId>rdfa-biz</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-context</artifactId>
         </dependency>
+        <!-- Lombok -->
         <dependency>
-            <groupId>top.rdfa.framework</groupId>
-            <artifactId>rdfa-test</artifactId>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

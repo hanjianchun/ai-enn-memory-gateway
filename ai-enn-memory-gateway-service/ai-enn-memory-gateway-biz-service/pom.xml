@@ -25,11 +25,39 @@
         </dependency>
         <dependency>
             <groupId>com.enn.memory.gateway</groupId>
-            <artifactId>ai-enn-memory-gateway-integration</artifactId>
+            <artifactId>ai-enn-memory-gateway-dal</artifactId>
         </dependency>
         <dependency>
-            <groupId>top.rdfa.framework</groupId>
-            <artifactId>rdfa-test</artifactId>
+            <groupId>com.enn.memory.gateway</groupId>
+            <artifactId>ai-enn-memory-gateway-facade</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.enn.memory.gateway</groupId>
+            <artifactId>ai-enn-memory-gateway-common</artifactId>
+        </dependency>
+
+        <!-- MyBatis-Plus (用于 IService 和 ServiceImpl) -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Spring Boot Starter Web (用于 @Validated 等) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

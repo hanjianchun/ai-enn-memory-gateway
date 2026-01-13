@@ -11,8 +11,9 @@ public class WebCrossConfig implements WebMvcConfigurer {
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/**")
                 .allowedOrigins("*")
+//                .allowedOrigins("http://localhost:8080")
                 .allowedMethods("GET","HEAD","POST","PUT","DELETE","OPTIONS")
-                .allowCredentials(true)
+//                .allowCredentials(true)
                 .maxAge(3600)
                 .allowedHeaders("*");
     }

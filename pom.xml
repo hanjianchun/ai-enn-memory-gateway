@@ -11,19 +11,17 @@
     <name>ai-enn-memory-gateway</name>
 
     <parent>
-        <groupId>top.rdfa.framework</groupId>
-        <artifactId>rdfa-dependencies-bom</artifactId>
-        <version>1.8.3-RELEASE</version>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.4.2</version>
+        <relativePath/>
     </parent>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <maven.compiler.source>1.8</maven.compiler.source>
-        <maven.compiler.target>1.8</maven.compiler.target>
-        <java.version>1.8</java.version>
-
-        <rdfa.framework.version>1.8.3-RELEASE</rdfa.framework.version>
+        <maven.compiler.release>17</maven.compiler.release>
+        <java.version>17</java.version>
     </properties>
 
     <distributionManagement>
@@ -38,6 +36,12 @@
     </distributionManagement>
 
     <repositories>
+        <!-- Maven Central -->
+        <repository>
+            <id>central</id>
+            <name>Maven Central</name>
+            <url>https://repo1.maven.org/maven2</url>
+        </repository>
         <repository>
             <id>maven-releases</id>
             <url>http://nexus.enncloud.cn/repository/releases/</url>
@@ -46,30 +50,94 @@
             <id>maven-snapshots</id>
             <url>http://nexus.enncloud.cn/repository/snapshots/</url>
         </repository>
+        <!-- Spring AI Milestone Repository -->
+        <repository>
+            <id>spring-milestones</id>
+            <name>Spring Milestones</name>
+            <url>https://repo.spring.io/milestone</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
     </repositories>
+
+    <pluginRepositories>
+        <!-- Spring AI Milestone Repository for BOM import -->
+        <pluginRepository>
+            <id>spring-milestones</id>
+            <name>Spring Milestones</name>
+            <url>https://repo.spring.io/milestone</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </pluginRepository>
+    </pluginRepositories>
 
     <modules>
             <module>ai-enn-memory-gateway-web</module>
             <module>ai-enn-memory-gateway-common</module>
             <module>ai-enn-memory-gateway-dal</module>
-            <module>ai-enn-memory-gateway-integration</module>
             <module>ai-enn-memory-gateway-processor</module>
+            <module>ai-enn-memory-gateway-integration</module>
             <module>ai-enn-memory-gateway-facade</module>
             <module>ai-enn-memory-gateway-starter</module>
             <module>ai-enn-memory-gateway-service</module>
             <module>ai-enn-memory-gateway-client</module>
     </modules>
 
-    <dependencies>
-        <dependency>
-            <groupId>top.rdfa.framework</groupId>
-            <artifactId>rdfa-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-    </dependencies>
-
     <dependencyManagement>
         <dependencies>
+            <!-- Lombok -->
+            <dependency>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok</artifactId>
+                <version>1.18.30</version>
+                <optional>true</optional>
+            </dependency>
+
+            <!-- Spring AI BOM -->
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>1.0.0-M5</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Apache Tika -->
+            <dependency>
+                <groupId>org.apache.tika</groupId>
+                <artifactId>tika-core</artifactId>
+                <version>3.0.0</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tika</groupId>
+                <artifactId>tika-parsers-standard-package</artifactId>
+                <version>3.0.0</version>
+            </dependency>
+
+            <!-- MyBatis-Plus Spring Boot Starter -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-boot-starter</artifactId>
+                <version>3.5.5</version>
+            </dependency>
+
+            <!-- MyBatis-Spring (compatible with Spring Boot 3.2+) -->
+            <dependency>
+                <groupId>org.mybatis</groupId>
+                <artifactId>mybatis-spring</artifactId>
+                <version>3.0.3</version>
+            </dependency>
+
+            <!-- Spring Retry -->
+            <dependency>
+                <groupId>org.springframework.retry</groupId>
+                <artifactId>spring-retry</artifactId>
+                <version>2.0.9</version>
+            </dependency>
+
+            <!-- Internal Modules -->
             <dependency>
                 <groupId>com.enn.memory.gateway</groupId>
                 <artifactId>ai-enn-memory-gateway-web</artifactId>
@@ -87,12 +155,12 @@
             </dependency>
             <dependency>
                 <groupId>com.enn.memory.gateway</groupId>
-                <artifactId>ai-enn-memory-gateway-integration</artifactId>
+                <artifactId>ai-enn-memory-gateway-processor</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.enn.memory.gateway</groupId>
-                <artifactId>ai-enn-memory-gateway-processor</artifactId>
+                <artifactId>ai-enn-memory-gateway-integration</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -125,14 +193,6 @@
                 <artifactId>ai-enn-memory-gateway-biz-service</artifactId>
                 <version>${project.version}</version>
             </dependency>
-            <!-- rdfa framework -->
-            <dependency>
-                <groupId>top.rdfa.framework</groupId>
-                <artifactId>rdfa-bom</artifactId>
-                <version>${rdfa.framework.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -142,15 +202,9 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
             </plugin>
-
-            <!-- add TestableMock plugin -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <configuration>
-                    <forkNode implementation="org.apache.maven.plugin.surefire.extensions.SurefireForkNodeFactory"/>
-                    <argLine> -javaagent:${settings.localRepository}/com/alibaba/testable/testable-agent/${testable.version}/testable-agent-${testable.version}.jar</argLine>
-                </configuration>
             </plugin>
 
         </plugins>

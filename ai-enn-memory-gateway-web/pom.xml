@@ -16,21 +16,51 @@
     <dependencies>
         <!-- Project Dependencies -->
         <dependency>
-            <groupId>top.rdfa.framework</groupId>
-            <artifactId>rdfa-starter-web</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>top.rdfa.framework</groupId>
-            <artifactId>rdfa-doc</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>top.rdfa.framework</groupId>
-            <artifactId>rdfa-test</artifactId>
-            <scope>test</scope>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
         <dependency>
             <groupId>com.enn.memory.gateway</groupId>
+            <artifactId>ai-enn-memory-gateway-biz-service</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.enn.memory.gateway</groupId>
+                    <artifactId>ai-enn-memory-gateway-integration</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>com.enn.memory.gateway</groupId>
+            <artifactId>ai-enn-memory-gateway-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.enn.memory.gateway</groupId>
+            <artifactId>ai-enn-memory-gateway-facade</artifactId>
+        </dependency>
+        <!-- Core Service for ChatCoreService -->
+        <dependency>
+            <groupId>com.enn.memory.gateway</groupId>
             <artifactId>ai-enn-memory-gateway-core-service</artifactId>
+        </dependency>
+
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <groupId>junit</groupId>
+            <artifactId>junit</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- SpringDoc OpenAPI (Swagger) -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>2.3.0</version>
         </dependency>
     </dependencies>
 </project>
