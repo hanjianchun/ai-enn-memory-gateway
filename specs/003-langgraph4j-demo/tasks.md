@@ -1,0 +1,8 @@
+- [TASK-001] Add LangGraph4J Core 1.7.8 dependency to ai-enn-memory-gateway-web/pom.xml
+- [TASK-002] Implement LangGraphDemoController with endpoint GET /demo/langgraph
+- [TASK-003] Implement LangGraphDemoService to build a simple graph (A->B)
+- [TASK-004] Create DTOs for Graph payload (GraphDemoResponse, GraphNode, GraphEdge)
+- [TASK-005] Wire up controller to return GraphDemoResponse as JSON
+- [TASK-006] Build and run locally; verify endpoint response format
+- [TASK-007] Document spec and commit changes to repository
+- [TASK-008] Prepare PR and ensure branch 003-langgraph4j-demo is up to date
