@@ -63,8 +63,8 @@ public class VectorStoreService {
         log.info("Searching vectors for query: {}, topK: {}", query, topK);
 
         // Build search request
-        SearchRequest request = SearchRequest.query(query)
-                .withTopK(topK);
+        SearchRequest request = SearchRequest.builder().query(query)
+                .topK(topK).build();
 
         // Perform search
         List<Document> results = vectorStore.similaritySearch(request);
@@ -137,7 +137,7 @@ public class VectorStoreService {
     public boolean hasDocuments() {
         try {
             // Try a simple search to check if vector store is populated
-            List<Document> results = vectorStore.similaritySearch(SearchRequest.query("test").withTopK(1));
+            List<Document> results = vectorStore.similaritySearch(SearchRequest.builder().query("test").topK(1).build());
             return !results.isEmpty();
         } catch (Exception e) {
             log.error("Error checking if vector store has documents", e);
@@ -181,7 +181,7 @@ public class VectorStoreService {
 
         return DocumentChunk.builder()
                 .id(document.getId())
-                .content(document.getContent())
+                .content(document.getText())
                 .documentId(documentId)
                 .chunkIndex(chunkIndex)
                 .metadata(docMetadata)

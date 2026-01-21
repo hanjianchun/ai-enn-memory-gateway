@@ -10,9 +10,7 @@ import com.enn.memory.integration.ai.service.ChatAIService;
 import com.enn.memory.integration.ai.service.VectorStoreService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -25,7 +23,7 @@ import java.util.stream.Collectors;
  * 1. Vectorize the user's question
  * 2. Search for relevant document chunks
  * 3. Build context from retrieved chunks
- * 4. Generate answer using ChatModel with retrieved context
+ * 4. Generate answer using ChatClient with retrieved context
  * 5. Return response with sources
  */
 @Slf4j
@@ -36,8 +34,6 @@ public class RAGChatCoreService {
     private final ChatAIService chatAIService;
     private final VectorStoreService vectorStoreService;
     private final DocumentMapper documentMapper;
-    private final ChatModel chatModel;
-
     /**
      * Process RAG chat request
      *
@@ -95,10 +91,9 @@ public class RAGChatCoreService {
         // Build prompt with context
         String prompt = buildPrompt(request.getQuestion(), context);
 
-        // Generate answer using ChatModel with retrieved context
+        // Generate answer using ChatClient with retrieved context
         log.info("Generating answer with context...");
-        ChatResponse chatResponse = chatModel.call(new Prompt(prompt));
-        String answer = chatResponse.getResult().getOutput().getText();
+        String answer = chatAIService.chat(prompt);
 
         // Build sources from retrieved chunks
         List<DocumentSource> sources = buildSources(relevantChunks);

@@ -42,14 +42,6 @@
             <name>Maven Central</name>
             <url>https://repo1.maven.org/maven2</url>
         </repository>
-        <repository>
-            <id>maven-releases</id>
-            <url>http://nexus.enncloud.cn/repository/releases/</url>
-        </repository>
-        <repository>
-            <id>maven-snapshots</id>
-            <url>http://nexus.enncloud.cn/repository/snapshots/</url>
-        </repository>
         <!-- Spring AI Milestone Repository -->
         <repository>
             <id>spring-milestones</id>
@@ -58,6 +50,14 @@
             <snapshots>
                 <enabled>false</enabled>
             </snapshots>
+        </repository>
+        <repository>
+            <id>maven-releases</id>
+            <url>http://nexus.enncloud.cn/repository/releases/</url>
+        </repository>
+        <repository>
+            <id>maven-snapshots</id>
+            <url>http://nexus.enncloud.cn/repository/snapshots/</url>
         </repository>
     </repositories>
 
@@ -99,11 +99,10 @@
             <dependency>
                 <groupId>org.springframework.ai</groupId>
                 <artifactId>spring-ai-bom</artifactId>
-                <version>1.0.0-M5</version>
+                <version>1.1.2</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-
             <!-- Apache Tika -->
             <dependency>
                 <groupId>org.apache.tika</groupId>

@@ -1,824 +1,615 @@
-# Implementation Plan: Spring AI ChatModel Q&A & RAG
+# Implementation Plan: Spring AI Tool Calling Migration to @Tool Annotation
 
 **Branch**: `002-spring-ai-chatmodel` | **Date**: 2026-01-13 | **Spec**: [spec.md](./spec.md)
-**Input**: Feature specification from `/specs/002-spring-ai-chatmodel/spec.md`
-
-This plan extends the existing Spring AI ChatModel Q&A feature with RAG (Retrieval-Augmented Generation) capabilities, building a local document-based Q&A system.
+**Input**: Migrate tool calling from manual FunctionCallback registration to Spring AI 1.1.2 native @Tool annotation support
 
 ## Summary
 
-This feature extends the existing Spring AI ChatModel implementation with RAG capabilities to enable document-based Q&A. The implementation will:
+This plan describes the migration from manual FunctionCallback registration (Phase 15-25) to Spring AI 1.1.2's native @Tool annotation support. The migration will:
+1. Leverage Spring AI 1.1.2's declarative @Tool annotation for function calling
+2. Remove custom FunctionCallbackRegistry code (native auto-discovery)
+3. Simplify ToolCallingAIService to use ChatModel's built-in tool calling capabilities
+4. Update existing tests to work with @Tool annotation approach
+5. Maintain backward compatibility with existing API contracts
 
-1. Add document management APIs (upload, delete, list) supporting PDF, TXT, MD, DOCX formats
-2. Implement document chunking and vectorization using Apache Tika and Spring AI EmbeddingModel
-3. Store vectors in PostgreSQL with pgvector extension (reusing existing database infrastructure)
-4. Provide RAG chat API that retrieves relevant document chunks and generates context-aware answers
-5. Support async document vectorization to avoid blocking user workflows
-
-**Technical Approach**:
-- Use Spring AI VectorStore API for vector database operations
-- Leverage Apache Tika for multi-format document parsing
-- Implement TokenChunker for intelligent document splitting
-- Use Spring AI EmbeddingModel for text-to-vector conversion
-- Integrate with existing ChatModel for answer generation with retrieved context
-- Follow project's layered architecture: Web → Service → Integration → Facade/Common/DAL
+**Technical Approach**: Spring AI 1.1.2 provides native @Tool annotation support that automatically registers tool methods and handles AI-implicit tool invocation without manual registration. This eliminates ~500 lines of custom registry code and keyword detection logic.
 
 ## Technical Context
 
 **Language/Version**: Java 17 (per constitution)
-**Primary Dependencies**:
-- Spring AI 1.0.0-M5+ (ChatModel, EmbeddingModel, VectorStore)
-- Apache Tika for document parsing
-- PostgreSQL pgvector extension (reusing existing database)
-- Spring Boot 3.2.5
-- MyBatis-Plus 3.5.5 (for Document entity - per constitution)
+**Primary Dependencies**: Spring AI 1.1.2, Spring Boot 3.4.2, Lombok 1.18.30, MyBatis-Plus 3.5.5
+**Storage**: PostgreSQL with pgvector extension (for RAG)
+**Testing**: JUnit 5, Mockito, Spring Boot Test, Maven Surefire
+**Target Platform**: Linux server (dockerized deployment)
+**Project Type**: Multi-module Spring Boot microservice
+**Performance Goals**: Tool invocation <100ms, AI response <10s, Vector retrieval <1s
+**Scale/Scope**: 10 modules, 3 tools (DateTime, Calculator, ExternalService), existing 33 passing tests
 
-**Storage**:
-- Local file system for document storage
-- PostgreSQL for document metadata (Document PO using MyBatis-Plus)
-- PostgreSQL pgvector for vector storage
-
-**Testing**: JUnit 5, Spring Boot Test
-**Target Platform**: Linux server
-**Project Type**: web (backend application)
-**Performance Goals**:
-- Vector retrieval < 1 second
-- RAG chat API < 10 seconds (dependent on AI provider)
-- Document upload immediate response (vectorization async)
-
-**Constraints**:
-- File size < 10MB
-- Must follow project's layered architecture
-- Common layer cannot introduce Spring AI dependencies
-- Spring AI configuration in Integration layer
-
-**Scale/Scope**:
-- Initial support for 1000+ documents
-- Support for multiple document formats
-- Per-document chunking with configurable chunk size
+**Key Context from Existing Implementation**:
+- Current: Manual FunctionCallbackRegistry auto-discovers @Component tools via reflection
+- Current: ToolCallingAIService uses keyword-based detection (e.g., "time", "calculate" in question)
+- Current: 33 passing unit tests for registry-based approach
+- Target: Spring AI 1.1.2 @Tool annotation handles auto-discovery and AI-implicit invocation
 
 ## Constitution Check
 
-*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+*GATE: Must pass before implementation. Re-checked after design.*
 
-### Architecture Compliance (ALL PASS ✓)
+### Constitution Principles Compliance
 
-| Constitution Requirement | Implementation Approach | Status |
-|-------------------------|------------------------|--------|
-| Layered Architecture | Web → Service → Integration → Facade/Common/DAL | ✓ PASS |
-| Dependency Direction | Single direction: Web→Service→Integration, Service→DAL | ✓ PASS |
-| Module Boundaries | Clear separation: Web (API), Service (logic), Integration (AI/External), DAL (DB), Facade (DTO) | ✓ PASS |
-| Java 17 | Using Java 17 | ✓ PASS |
-| Maven Build | Using existing Maven build | ✓ PASS |
-| Spring Boot 3.2.5 | Using existing Spring Boot version | ✓ PASS |
-| MyBatis | Using MyBatis-Plus 3.5.5 for Document entity with BaseMapper | ✓ PASS |
-| PostgreSQL | Reusing existing PostgreSQL + pgvector | ✓ PASS |
-| Lombok | Used for all PO/DTO entities | ✓ PASS |
-| Package Structure | Following `com.enn.memory.*` convention | ✓ PASS |
-| File Organization | No CLAUDE.md in subdirectories | ✓ PASS |
-| Document Simplification | Single plan.md with organized sections | ✓ PASS |
+| Principle | Status | Notes |
+|-----------|--------|-------|
+| **分层架构** | ✅ PASS | Spring AI and @Tool annotations remain in integration layer. Web/Service layers unchanged. |
+| **依赖方向** | ✅ PASS | Web → Service → Integration → Facade/Common flow maintained. No new dependencies introduced. |
+| **模块边界** | ✅ PASS | Tools remain in integration/ai/tool/ package. No new modules or boundary violations. |
+| **技术标准** | ✅ PASS | Java 17, Maven, Spring Boot, MyBatis used. Spring AI 1.1.2 is within standards. |
+| **包结构** | ✅ PASS | Tool classes stay in `com.enn.memory.integration.ai.tool`, follows conventions. |
+| **Lombok注解** | ✅ PASS | Existing DTOs and POs use Lombok (@Data, @Builder). Tool classes will use Lombok. |
+| **文件组织** | ✅ PASS | No new CLAUDE.md files created in subdirectories. Only plan.md updated. |
+| **文档简化** | ✅ PASS | Single plan.md file generated for migration (per constitution rule). |
 
-**CONCLUSION**: All constitution requirements satisfied. No violations to justify.
-
-## MyBatis-Plus Approach for Document Entity
-
-**Decision**: Use MyBatis-Plus BaseMapper and annotations instead of custom MyBatis mapper XML for Document entity.
-
-**Rationale**:
-- Constitution requires MyBatis-Plus usage for all entities
-- MyBatis-Plus BaseMapper provides automatic CRUD operations without custom SQL
-- Reduces code complexity and maintenance burden
-- Consistent with project's existing MyBatis-Plus setup
-- No need for custom DocumentMapper.xml files
-
-**Implementation Details**:
-- `DocumentPO` extends `BaseMapper<DocumentPO>` via custom service
-- Use MyBatis-Plus annotations: `@TableName`, `@TableId`, `@TableField`
-- Automatic CRUD: `selectById`, `selectList`, `insert`, `update`, `delete`
-- Use `QueryWrapper` and `LambdaQueryWrapper` for custom queries
-- NO custom mapper XML needed for Document
-
-**Files**:
-- `DocumentPO.java` - Entity with MyBatis-Plus annotations (NOT extended to BaseMapper, service depends on IServce)
-- `DocumentIService.java` - MyBatis-Plus IService interface (optional, for advanced queries)
-- `DocumentServiceImpl.java` - MyBatis-Plus ServiceImpl (optional)
-
-## Phase 0: Research
-
-### Technology Choices Decisions
-
-#### 1. Vector Database Strategy
-
-**Decision**: Use PostgreSQL pgvector extension
-
-**Rationale**:
-- Reuses existing PostgreSQL infrastructure (constitution requires PostgreSQL)
-- No additional database complexity or operations overhead
-- pgvector is mature, widely adopted, and well-integrated with Spring AI
-- Reduces operational costs compared to dedicated vector databases (Pinecone, Milvus, etc.)
-- Supports full SQL capabilities alongside vector operations
-
-**Alternatives Considered**:
-- Milvus: Powerful standalone vector DB but adds operational complexity and infrastructure cost
-- Pinecone: Managed service but incurs additional cost and external dependency
-- Chroma: Lightweight but doesn't leverage existing PostgreSQL investment
-- Memory-based: Not suitable for persistence and production use
-
-#### 2. Document Parsing Library
-
-**Decision**: Apache Tika
-
-**Rationale**:
-- Supports广泛的文档格式: PDF, DOCX, TXT, MD, HTML, etc.
-- Mature, well-maintained Apache project
-- Simple API for text extraction
-- Excellent Spring integration support
-- Lightweight dependency
-
-**Alternatives Considered**:
-- Apache POI: Good but limited MS Office formats, doesn't handle PDF
-- iText PDF: PDF only, need multiple libs for different formats
-- jsoup: HTML only, too limited
-- Custom parsers: Would be complex, time-consuming, and error-prone
-
-#### 3. Document Chunking Strategy
-
-**Decision**: Spring AI TokenChunker with configurable chunk size
-
-**Rationale**:
-- Native Spring AI component that integrates seamlessly with EmbeddingModel
-- Token-aware chunking (not just character count) for better semantic boundaries
-- Configurable chunk size and overlap
-- Supports metadata preservation
-- Proven pattern in RAG implementations
-
-**Alternatives Considered**:
-- SemanticChunker: More sophisticated but significantly slower for initial implementation
-- Fixed-size char chunks: Simple but can break at semantic boundaries
-- Custom heuristic: Reinventing the wheel
-
-#### 4. Embedding Model
-
-**Decision**: Use same provider as ChatModel (e.g., OpenAI Embedding API)
-
-**Rationale**:
-- Consistency with existing ChatModel configuration
-- Single API key to manage
-- Well-documented Spring AI Integration
-- High-quality vector representations
-- Low operational complexity
-
-**Alternatives Considered**:
-- Local models (SentenceTransformers): Zero cost but requires GPU resources, more complex setup
-- Other providers (Cohere, Anthropic): Good but would require additional configuration
-
-#### 5. Async Processing Approach
-
-**Decision**: Spring @Async with ThreadPoolTaskExecutor
-
-**Rationale**:
-- Spring-native async solution
-- Configurable thread pool
-- Easy integration with existing Spring stack
-- Simple error handling and monitoring
-
-**Alternatives Considered**:
-- Kafka/RabbitMQ: Overkill for initial implementation, adds messaging infrastructure
-- Reactive (Project Reactor): Would require significant refactoring of existing sync architecture
-- Scheduled jobs: More complex, less responsive than async task
-
-### Database Schema Design
-
-#### Document Table (for PostgreSQL - Using MyBatis-Plus)
-
-```sql
-CREATE TABLE document (
-    id BIGSERIAL PRIMARY KEY,
-    file_name VARCHAR(255) NOT NULL,
-    file_path VARCHAR(512) NOT NULL,
-    file_type VARCHAR(50) NOT NULL,
-    file_size BIGINT NOT NULL,
-    chunk_count INTEGER DEFAULT 0,
-    status VARCHAR(50) NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE INDEX idx_document_status ON document(status);
-CREATE INDEX idx_document_created_at ON document(created_at DESC);
-```
-
-#### Vector Store (pgvector extension)
-
-Using Spring AI's VectorStore API with pgvector creates necessary schema automatically. Document chunks will be stored with:
-- Vector column (embedding)
-- Content column (text chunk)
-- Metadata (document_id, chunk_index)
-
-### API Interface Design
-
-#### Document Management
+### Dependency Management Check
 
 ```
-POST   /v1/documents/upload       - Upload document (multipart/form-data)
-GET    /v1/documents              - List documents
-GET    /v1/documents/{id}         - Get document details
-DELETE /v1/documents/{id}         - Delete document (and chunks)
-GET    /v1/documents/{id}/status  - Get vectorization status
+Current BOM: Spring AI 1.1.2 (in parent pom.xml)
+Target: Spring AI 1.1.2 (native @Tool available)
+
+Versions conflicting:
+- spring-ai-pgvector-store-spring-boot-starter: 1.0.0-M5 (parent pom line 109)
+- spring-ai-openai-spring-boot-starter: 1.0.0-M6 (parent pom line 114)
+
+ACTION REQUIRED: Remove explicit versions for pgvector and openai starters.
+BOM 1.1.2 will manage versions automatically.
 ```
 
-#### RAG Chat
+### Architecture Risk Assessment
 
-```
-POST   /v1/rag/chat               - RAG question & answer
-```
+**Low Risk**:
+- @Tool annotation is declarative and non-invasive
+- Existing tool method signatures compatible (public methods with return types)
+- API contracts (DTOs, controllers) unchanged
+- Tests can be refactored without breaking logic
 
-#### Request/Response Examples
+**Moderate Complexity**:
+- Remove FunctionCallbackRegistry (5 files, ~500 LOC)
+- Simplify ToolCallingAIService (keyword detection removal)
+- Update 33 existing tests to work with new approach
+- Update documentation migration guide
 
-**Upload Request**:
-```
-POST /v1/documents/upload
-Content-Type: multipart/form-data
-file: <binary file data>
-fileName: "contract.pdf" (optional)
-```
+**No Constitution Violations → Implementation Approved**
 
-**Upload Response**:
-```json
-{
-  "id": 1,
-  "fileName": "contract.pdf",
-  "filePath": "/data/docs/2026/01/13/abc123.pdf",
-  "fileType": "PDF",
-  "fileSize": 1048576,
-  "chunkCount": 0,
-  "status": "PENDING",
-  "createdAt": "2026-01-13T10:00:00Z"
-}
-```
+## Complexity Tracking
 
-**RAG Chat Request**:
-```json
-{
-  "question": "What is the termination policy in the contract?",
-  "topK": 5,
-  "temperature": 0.5
-}
-```
+*No constitution violations requiring justification.*
 
-**RAG Chat Response**:
-```json
-{
-  "answer": "According to the contract, termination requires 30-day written notice...",
-  "sources": [
-    {
-      "documentId": 1,
-      "documentName": "contract.pdf",
-      "chunkId": "doc1-chunk3",
-      "chunkContent": "7. TERMIATION: Either party may terminate...",
-      "similarity": 0.92
-    }
-  ],
-  "model": "gpt-4",
-  "latency": 2340,
-  "retrievalLatency": 120
-}
-```
+## Project Structure
 
-### Configuration Properties
-
-```properties
-# Spring AI VectorStore (PostgreSQL pgvector)
-spring.ai.vectorstore.pgvector.index=hnsw
-spring.ai.vectorstore.pgvector.dimension=1536
-spring.ai.vectorstore.pgvector.distance-type=cosine
-
-# Document Storage
-memory.document.storage.location=${user.home}/.ai-enn-memory/documents
-memory.document.max-size-mb=10
-memory.document.chunk-size=1000
-memory.document.chunk-overlap=200
-
-# Async Processing
-memory.async.thread-pool.core-size=4
-memory.async.thread-pool.max-size=10
-memory.async.thread-pool.queue-capacity=100
-```
-
-## Phase 1: Design
-
-### Data Model
-
-#### Document PO (DAL Layer - MyBatis-Plus)
-```java
-package com.enn.memory.dal.po;
-
-import com.baomidou.mybatisplus.annotation.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
-import java.time.LocalDateTime;
-
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-@TableName("document")  // MyBatis-Plus annotation
-public class DocumentPO {
-
-    @TableId(value = "id", type = IdType.AUTO)
-    private Long id;
-
-    @TableField("file_name")
-    private String fileName;
-
-    @TableField("file_path")
-    private String filePath;
-
-    @TableField("file_type")
-    private String fileType;
-
-    @TableField("file_size")
-    private Long fileSize;
-
-    @TableField("chunk_count")
-    private Integer chunkCount;
-
-    @TableField("status")
-    private String status; // PENDING, PROCESSING, COMPLETED, FAILED
-
-    @TableField(value = "created_at", fill = FieldFill.INSERT)
-    private LocalDateTime createdAt;
-
-    @TableField(value = "updated_at", fill = FieldFill.INSERT_UPDATE)
-    private LocalDateTime updatedAt;
-}
-```
-
-#### DocumentMapper (DAL Layer - MyBatis-Plus BaseMapper)
-```java
-package com.enn.memory.dal.mapper;
-
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.enn.memory.dal.po.DocumentPO;
-import org.apache.ibatis.annotations.Mapper;
-
-/**
- * MyBatis-Plus BaseMapper provides automatic CRUD operations:
- * - insert(DocumentPO)
- * - deleteById(Serializable)
- * - updateById(DocumentPO)
- * - selectById(Serializable)
- * - selectList(Wrapper)
- * - selectCount(Wrapper)
- * - etc.
- */
-@Mapper
-public interface DocumentMapper extends BaseMapper<DocumentPO> {
-    // Only custom queries needed here
-    // Standard CRUD is provided by BaseMapper
-}
-```
-
-#### DocumentChunk Entity (Integration Layer - for VectorStore)
-```java
-@Data
-@Builder
-public class DocumentChunk {
-    private String id;
-    private Long documentId;
-    private String content;
-    private Integer chunkIndex;
-    private Map<String, Object> metadata;
-}
-```
-
-#### UploadDocumentRequest (Facade)
-```java
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class UploadDocumentRequest {
-    @NotBlank(message = "File is required")
-    private MultipartFile file;
-    private String fileName;
-}
-```
-
-#### DocumentResponse (Facade)
-```java
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class DocumentResponse {
-    private Long id;
-    private String fileName;
-    private String fileType;
-    private Long fileSize;
-    private Integer chunkCount;
-    private String status;
-    private LocalDateTime createdAt;
-}
-```
-
-#### RAGChatRequest (Facade)
-```java
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class RAGChatRequest {
-    @NotBlank(message = "Question is required")
-    private String question;
-
-    @NotNull(message = "topK is required")
-    @Min(value = 1, message = "topK must be at least 1")
-    @Max(value = 10, message = "topK must be at most 10")
-    private Integer topK = 5;
-
-    // Optional: override model parameters
-    private String model;
-    private Double temperature;
-    private Integer maxTokens;
-}
-```
-
-#### DocumentSource (Facade)
-```java
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class DocumentSource {
-    private Long documentId;
-    private String documentName;
-    private String chunkId;
-    private String chunkContent;
-    private Double similarity;
-}
-```
-
-#### RAGChatResponse (Facade)
-```java
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class RAGChatResponse {
-    private String answer;
-    private List<DocumentSource> sources;
-    private String model;
-    private Long latency;
-    private Long retrievalLatency;
-}
-```
-
-### API Contracts (OpenAPI Specification)
-
-#### Document Endpoints
-
-**POST /v1/documents/upload**
-
-```yaml
-tags:
-  - Document Management
-summary: Upload a document
-requestBody:
-  required: true
-  content:
-    multipart/form-data:
-      schema:
-        type: object
-        properties:
-          file:
-            type: string
-            format: binary
-          fileName:
-            type: string
-            description: Optional custom filename
-responses:
-  '200':
-    description: Document uploaded successfully
-    content:
-      application/json:
-        schema:
-          $ref: '#/components/schemas/DocumentResponse'
-  '400':
-    description: Invalid file type or size
-  '413':
-    description: File size exceeds limit
-```
-
-**GET /v1/documents**
-
-```yaml
-tags:
-  - Document Management
-summary: List all documents
-parameters:
-  - name: status
-    in: query
-    schema:
-      type: string
-      enum: [PENDING, PROCESSING, COMPLETED, FAILED]
-  - name: page
-    in: query
-    schema:
-      type: integer
-      default: 0
-  - name: size
-    in: query
-    schema:
-      type: integer
-      default: 20
-responses:
-  '200':
-    description: List of documents
-    content:
-      application/json:
-        schema:
-          type: object
-          properties:
-            documents:
-              type: array
-              items:
-                $ref: '#/components/schemas/DocumentResponse'
-            total:
-              type: integer
-```
-
-**DELETE /v1/documents/{id}**
-
-```yaml
-tags:
-  - Document Management
-summary: Delete a document
-parameters:
-  - name: id
-    in: path
-    required: true
-    schema:
-      type: integer
-responses:
-  '204':
-    description: Document deleted successfully
-  '404':
-    description: Document not found
-```
-
-#### RAG Chat Endpoint
-
-**POST /v1/rag/chat**
-
-```yaml
-tags:
-  - RAG Chat
-summary: Ask a question with RAG
-requestBody:
-  required: true
-  content:
-    application/json:
-      schema:
-        $ref: '#/components/schemas/RAGChatRequest'
-responses:
-  '200':
-    description: RAG response with answer and sources
-    content:
-      application/json:
-        schema:
-          $ref: '#/components/schemas/RAGChatResponse'
-  '400':
-    description: Invalid request parameters
-  '404':
-    description: No documents available for RAG
-```
-
-### Project Structure
-
-#### Source Code
+### Documentation (this feature)
 
 ```text
-ai-enn-memory-gateway-facade/src/main/java/com/enn/memory/facade/ai/
-├── dto/
-│   ├── ChatRequest.java              (existing)
-│   ├── ChatResponse.java             (existing)
-│   ├── RAGChatRequest.java           (new)
-│   ├── RAGChatResponse.java          (new)
-│   ├── DocumentSource.java           (new)
-│   ├── UploadDocumentRequest.java    (new)
-│   └── DocumentResponse.java         (new)
-└── enums/
-    └── DocumentStatus.java           (new)
-
-ai-enn-memory-gateway-dal/src/main/java/com/enn/memory/dal/
-├── po/
-│   └── DocumentPO.java                   (new - MyBatis-Plus PO with annotations)
-└── mapper/
-    └── DocumentMapper.java                (new - MyBatis-Plus BaseMapper)
-
-# NOTE: NO DocumentMapper.xml needed - BaseMapper provides CRUD automatically
-
-ai-enn-memory-gateway-integration/src/main/java/com/enn/memory/integration/ai/
-├── config/
-│   ├── SpringAIConfig.java           (existing - update for RAG)
-│   └── VectorStoreConfig.java         (new)
-├── service/
-│   ├── ChatAIService.java            (existing)
-│   ├── DocumentParseService.java     (new)
-│   ├── DocumentVectorService.java    (new)
-│   └── VectorStoreService.java       (new)
-└── entity/
-    └── DocumentChunk.java            (new)
-
-ai-enn-memory-gateway-service/ai-enn-memory-gateway-core-service/src/main/java/com/enn/memory/core/service/ai/
-├── ChatCoreService.java              (existing)
-├── RAGChatCoreService.java           (new)
-└── DocumentCoreService.java          (new - uses BaseMapper via DocumentMapper)
-
-ai-enn-memory-gateway-web/src/main/java/com/enn/memory/web/controller/
-├── ChatController.java               (existing)
-├── DocumentController.java           (new)
-└── RAGChatController.java            (new)
+specs/002-spring-ai-chatmodel/
+├── plan.md              # This file (@Tool migration plan)
+├── spec.md              # Feature spec (ChatModel Q&A & RAG & Tool Calling)
+└── tasks.md             # Existing tasks (T001-T368, will add new tasks)
 ```
 
-**Structure Decision**:
-- Following existing project structure and conventions
-- DTOs in Facade layer (shared across modules)
-- PO and MyBatis-Plus Mapper in DAL layer for database persistence
-- Integration/AI configuration and services in Integration layer
-- Business logic in core-service layer
-- REST APIs in Web layer
-- All module boundaries and dependency directions respected per constitution
-- Using MyBatis-Plus BaseMapper - NO custom mapper XML files for Document
+### Source Code (repository root)
 
-### Quickstart Guide
+**Structure Decision**: Multi-module Spring Boot project with clear layer separation.
 
-#### 1. Database Setup
-
-Ensure PostgreSQL has pgvector extension:
-
-```sql
-CREATE EXTENSION IF NOT EXISTS vector;
+```text
+ai-enn-memory-gateway/
+├── ai-enn-memory-gateway-web/         # REST API controllers
+│   └── src/main/java/com/enn/memory/web/controller/
+│       ├── ChatController.java          # ChatModel Q&A (existing)
+│       ├── DocumentController.java      # RAG document management (existing)
+│       ├── RAGChatController.java       # RAG Q&A API (existing)
+│       └── ToolCallingController.java   # Tool calling API (UNCHANGED - DTOs same)
+│
+├── ai-enn-memory-gateway-service/      # Business logic layer
+│   ├── ai-enn-memory-gateway-core-service/
+│   │   └── src/main/java/com/enn/memory/core/service/ai/
+│   │       ├── ChatAIService.java          # ChatModel Q&A service (existing)
+│   │       ├── DocumentCoreService.java    # Document management service (existing)
+│   │       ├── RAGChatCoreService.java     # RAG Q&A service (existing)
+│   │       └── ToolCallingCoreService.java # Tool calling service (UNCHANGED - business logic same)
+│   │
+│   └── ai-enn-memory-gateway-biz-service/  # Domain-specific services (existing)
+│
+├── ai-enn-memory-gateway-integration/  # External system integration
+│   └── src/main/java/com/enn/memory/integration/ai/
+│       ├── config/                         # Configuration classes (existing)
+│       │   └── VectorStoreConfig.java      # PostgreSQL pgvector config (existing)
+│       │
+│       ├── entity/                         # Integration entities (existing)
+│       │   └── DocumentChunk.java          # Vector storage entity (existing)
+│       │
+│       ├── registry/                       # Tool registry (TO BE REMOVED)
+│       │   └── FunctionCallbackRegistry.java  # Custom registry (DELETE)
+│       │
+│       ├── service/                        # Integration services
+│       │   ├── ChatAIService.java          # ChatModel integration (existing)
+│       │   ├── DocumentParseService.java   # Apache Tika parsing (existing)
+│       │   ├── DocumentVectorService.java  # Chunking & vectorization (existing)
+│       │   ├── VectorStoreService.java     # PgVectorStore wrapper (existing)
+│       │   ├── DocumentStorageService.java # File system storage (existing)
+│       │   └── ToolCallingAIService.java   # Tool calling service (REFACTOR - use @Tool)
+│       │
+│       ├── tool/                           # Tool implementations (@Component beans)
+│       │   ├── DateTimeTool.java           # Current datetime (ADD @Tool annotation)
+│       │   ├── CalculatorTool.java         # Arithmetic operations (ADD @Tool annotation)
+│       │   └── ExternalServiceTool.java    # Mock external API (ADD @Tool annotation)
+│       │
+│       └── test/                           # Unit tests
+│           ├── java/com/enn/memory/integration/ai/
+│           │   ├── service/
+│           │   │   └── ToolCallingAIServiceWithRegistryTest.java (REFACTOR - remove registry)
+│           │   └── registry/
+│           │       └── FunctionCallbackRegistryTest.java (DELETE - registry removed)
+│           └── resources/                    # Test resources (existing)
+│
+├── ai-enn-memory-gateway-dal/            # Data Access Layer (existing)
+│   └── src/main/java/com/enn/memory/dal/
+│       ├── mapper/
+│       │   └── DocumentMapper.java         # MyBatis-Plus mapper for RAG (existing)
+│       └── po/
+│           └── DocumentPO.java            # Document entity for RAG (existing)
+│
+├── ai-enn-memory-gateway-facade/         # DTOs and contracts (existing)
+│   └── src/main/java/com/enn/memory/facade/ai/dto/
+│       ├── ChatRequest.java               # ChatModel Q&A request (existing)
+│       ├── ChatResponse.java              # ChatModel Q&A response (existing)
+│       ├── UploadDocumentRequest.java     # Document upload request (existing)
+│       ├── DocumentResponse.java          # Document response (existing)
+│       ├── DocumentListResponse.java      # Document list response (existing)
+│       ├── RAGChatRequest.java            # RAG Q&A request (existing)
+│       ├── RAGChatResponse.java           # RAG Q&A response (existing)
+│       ├── DocumentSource.java            # RAG citation source (existing)
+│       ├── ToolCallingRequest.java        # Tool calling request (existing - UNCHANGED)
+│       ├── ToolCallingResponse.java       # Tool calling response (existing - UNCHANGED)
+│       ├── ToolCallResult.java            # Tool execution result (existing - UNCHANGED)
+│       └── tool/                          # Tool-specific DTOs (existing)
+│           ├── DateTimeResponse.java      # DateTime tool response (existing)
+│           ├── CalculatorRequest.java     # Calculator tool request (existing)
+│           └── CalculatorResponse.java    # Calculator tool response (existing)
+│
+├── ai-enn-memory-gateway-common/         # Shared utilities (existing)
+├── ai-enn-memory-gateway-starter/        # Application entry point (existing)
+├── ai-enn-memory-gateway-processor/      # Workflow processors (existing)
+└── pom.xml                               # Parent POM with Spring AI BOM 1.1.2 (UPDATE versions)
 ```
 
-Create document table (MyBatis-Plus will not auto-create):
+**Key Changes**:
+1. **Remove**: `FunctionCallbackRegistry` (1 class, ~150 LOC)
+2. **Remove**: `FunctionCallbackRegistryTest` (1 test file, 15 tests)
+3. **Refactor**: `ToolCallingAIService` (simplify from ~300 LOC to ~100 LOC)
+4. **Add**: `@Tool` annotations to 3 tool classes (DateTimeTool, CalculatorTool, ExternalServiceTool)
+5. **Refactor**: `ToolCallingAIServiceWithRegistryTest` (simplify from 17 tests to ~5 tests)
+6. **Update**: Parent pom.xml to remove explicit Spring AI starter versions (let BOM manage)
+7. **Update**: integration module README with @Tool examples
 
-```sql
-CREATE TABLE document (
-    id BIGSERIAL PRIMARY KEY,
-    file_name VARCHAR(255) NOT NULL,
-    file_path VARCHAR(512) NOT NULL,
-    file_type VARCHAR(50) NOT NULL,
-    file_size BIGINT NOT NULL,
-    chunk_count INTEGER DEFAULT 0,
-    status VARCHAR(50) NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+## Migration Research
 
-CREATE INDEX idx_document_status ON document(status);
-CREATE INDEX idx_document_created_at ON document(created_at DESC);
+### Spring AI 1.1.2 @Tool Annotation Capabilities
+
+**Key Features**:
+- **Declarative Registration**: `@Tool(description = "...")` on any public method in a @Component bean
+- **Auto-Discovery**: Spring AI automatically scans for @Tool methods and registers them
+- **Multi-Variant Return**: Supports String, POJO, void return types
+- **AI-Implicit Invocation**: GPT-4/Claude models automatically decide which tools to call
+- **Multi-Parameter Methods**: Supports methods with multiple parameters (annotated types)
+- **Method Overloading**: Multiple @Tool methods with same name but different parameters
+- **Type Hints**: Optional JSON Schema for complex parameters
+
+**Example Usage** (from Spring AI docs):
+```java
+@Component
+public class DateTimeTool {
+
+    @Tool("Get the current date and time")
+    public String getCurrentDateTime() {
+        return LocalDateTime.now().toString();
+    }
+
+    @Tool("Get current date in specific format")
+    public String getCurrentDateTimeFormatted(@ToolParam(description = "Date format pattern") String format) {
+        return LocalDateTime.now().format(DateTimeFormatter.ofPattern(format));
+    }
+}
 ```
 
-#### 2. Configuration
+**ChatModel Integration**:
+```java
+@Service
+public class ToolCallingAIService {
+    private final ChatModel chatModel;
 
-Add to `application.properties`:
+    public String toolChat(String question, List<ToolCallResult> toolCallResults) {
+        // Spring AI auto-discovers @Tool methods and provides them to ChatModel
+        ChatResponse response = chatModel.call(
+            new Prompt(question, ChatOptions.builder().build())
+        );
 
-```properties
-# VectorStore (PostgreSQL pgvector)
-spring.ai.vectorstore.pgvector.index=hnsw
-spring.ai.vectorstore.pgvector.dimension=1536
-spring.ai.vectorstore.pgvector.distance-type=cosine
+        // Multi-turn workflow handled automatically by ChatModel
+        handleToolCalls(response, toolCallResults);
 
-# Document Storage
-memory.document.storage.location=${user.home}/.ai-enn-memory/documents
-memory.document.max-size-mb=10
-memory.document.chunk-size=1000
-memory.document.chunk-overlap=200
-
-# Async Processing
-memory.async.thread-pool.core-size=4
-memory.async.thread-pool.max-size=10
-memory.async.thread-pool.queue-capacity=100
+        return response.getResult().getOutput().getText();
+    }
+}
 ```
 
-#### 3. Usage Examples
+### Migration Approach Comparison
 
-**Upload a document**:
-```bash
-curl -X POST http://localhost:8080/v1/documents/upload \
-  -F "file=@/path/to/document.pdf"
+| Aspect | Current (Phase 19-25) | Target (@Tool annotation) |
+|--------|----------------------|---------------------------|
+| Tool Registration | Manual FunctionCallbackRegistry | Auto-discovered via @Tool |
+| Tool Detection | Keyword-based (e.g., "time", "calculate") | AI-decided via GPT-4/Claude |
+| Multi-turn Support | Manual recursion tracking | Built-in ChatModel support |
+| Code Size | ~800 LOC (registry + service) | ~100 LOC (service only) |
+| Test Count | 33 tests (registry + service) | ~5 tests (service only) |
+| Complexity | High (reflection, key collisions) | Low (declarative annotation) |
+
+### Backward Compatibility
+
+DTOs and APIs remain unchanged:
+- `ToolCallingRequest`, `ToolCallingResponse`, `ToolCallResult` unchanged
+- `ToolCallingCoreService` unchanged (business logic same)
+- `ToolCallingController` unchanged (REST API same)
+- Only internal implementation changes in integration layer
+
+### Spring AI Version Compatibility
+
+| Version | @Tool Support | FunctionCallback | Status |
+|---------|---------------|------------------|--------|
+| 1.0.0-M5 | ❌ No | Manual only | Current implementation |
+| 1.0.0-M6 | Partial | Manual + Annotation | Preview |
+| 1.1.0-M1 | Beta | Manual + Annotation | Stable beta |
+| 1.1.2 | ✅ Full | Annotation preferred | Target version |
+
+**Action**: Spring AI BOM 1.1.2 requires removing explicit `<version>` for starters in parent pom.xml.
+
+## Phase 26-27: Migration Implementation Plan
+
+### Phase 26: Update Dependencies (Pre-Migration)
+
+**Purpose**: Ensure Spring AI 1.1.2 dependency versions are correctly managed by BOM.
+
+**Tasks**:
+- [T369] Remove explicit version for `spring-ai-pgvector-store-spring-boot-starter` in parent pom.xml
+- [T370] Remove explicit version for `spring-ai-openai-spring-boot-starter` in parent pom.xml
+- [T371] Run `mvn clean compile` to verify BOM-managed versions resolve correctly
+- [T372] Verify `mvn dependency:tree` shows Spring AI 1.1.2 for all starters
+
+**Outcome**: Spring AI versions managed by BOM 1.1.2, ready for @Tool annotation usage.
+
+### Phase 27: Migrate Tool Classes to @Tool Annotation
+
+**Purpose**: Replace manual tool metadata with declarative @Tool annotations.
+
+**Tasks**:
+- [T373] Add `@Tool` annotation to `DateTimeTool.getCurrentDateTime()` method
+- [T374] Update `DateTimeTool.getCurrentDateTime()` return type or add description in @Tool
+- [T375] Remove `getName()` and `getDescription()` methods from DateTimeTool (replaced by @Tool)
+- [T376] Add `@Tool` annotation to `CalculatorTool.calculate()` method
+- [T377] Update `CalculatorTool.calculate()` with parameter descriptions via @ToolParams (if needed)
+- [T378] Remove `getName()` and `getDescription()` methods from CalculatorTool
+- [T379] Add `@Tool` annotation to `ExternalServiceTool.getExternalApiData()` method
+- [T380] Remove `getName()` and `getDescription()` methods from ExternalServiceTool
+- [T381] Add parameter validation annotations (@NotBlank, @NotNull) to tool methods (if needed)
+- [T382] Run `mvn clean compile -pl ai-enn-memory-gateway-integration` to verify tool classes compile
+
+**Outcome**: All tool classes use declarative @Tool annotation, auto-discoverable by Spring AI.
+
+### Phase 28: Refactor ToolCallingAIService (Simplify)
+
+**Purpose**: Remove manual FunctionCallbackRegistry and keyword detection, use native ChatModel tool calling.
+
+**Tasks**:
+- [T383] Remove `FunctionCallbackRegistry` dependency injection from ToolCallingAIService
+- [T384] Remove `detectAndCallToolsWithRegistry()` method (keyword-based detection)
+- [T385] Remove `executeToolWithTracking()` method (manual tool execution)
+- [T386] Remove `extractNumber()` and `detectOperation()` helper methods (keyword parsing)
+- [T387] Simplify `toolChat()` to use ChatModel's built-in tool calling capability
+- [T388] Implement `handleToolCalls()` to track tool execution from ChatModel response
+- [T389] Add tool execution time measurement in handleToolCalls()
+- [T390] Update logging for @Tool-based tool invocation (instead of registry)
+- [T391] Remove `getExecutedToolCalls()` and `clearToolCallHistory()` methods (if not needed)
+- [T392] Run `mvn clean compile -pl ai-enn-memory-gateway-integration` to verify service builds
+- [T393] Compile full project: `mvn clean install -DskipTests` (verify no compilation errors)
+
+**Expected Line Count Reduction**: ToolCallingAIService ~315 LOC → ~100 LOC
+
+**Outcome**: Simplified service leveraging ChatModel's native tool calling.
+
+### Phase 29: Remove FunctionCallbackRegistry
+
+**Purpose**: Delete custom registry code and tests (no longer needed with @Tool annotation).
+
+**Tasks**:
+- [T394] Delete `FunctionCallbackRegistry.java` from `ai-enn-memory-gateway-integration/src/main/java/com/enn/memory/integration/ai/registry/`
+- [T395] Delete `registry` package directory if empty
+- [T396] Delete `FunctionCallbackRegistryTest.java` from integration module tests
+- [T397] Remove `FunctionCallbackRegistry` import from any service classes
+- [T398] Verify no references to `registry` package remain: `grep -r "FunctionCallbackRegistry" ai-enn-memory-gateway-integration/`
+- [T399] Run `mvn clean compile -pl ai-enn-memory-gateway-integration` to verify clean build
+
+**Expected Removal**: ~150 LOC (registry) + ~200 LOC (tests) = ~350 LOC
+
+**Outcome**: Custom registry code removed, @Tool annotation handles auto-discovery.
+
+### Phase 30: Refactor Tests for @Tool Annotation
+
+**Purpose**: Update existing tests to work with simplified service and @Tool annotation approach.
+
+**Tasks**:
+- [T400] Refactor `ToolCallingAIServiceWithRegistryTest.java` → rename to `ToolCallingAIServiceWithToolAnnotationTest.java`
+- [T401] Remove `FunctionCallbackRegistry` mock references from test setup
+- [T402] Remove tests for tool discovery (no longer relevant with @Tool auto-discovery)
+- [T403] Remove tests for manual tool execution (tests no longer needed)
+- [T404] Add test for `toolChat()` with DateTimeTool invocation (AI decides to call tool)
+- [T405] Add test for `toolChat()` with CalculatorTool invocation (AI decides to call tool)
+- [T406] Add test for multi-turn workflow (AI calls tools, gets results, provides answer)
+- [T407] Add test for tool execution error handling
+- [T408] Verify test count reduction (~17 tests → ~5 tests)
+- [T409] Run tests: `mvn test -pl ai-enn-memory-gateway-integration`
+- [T410] Fix any failing tests
+
+**Outcome**: ~5 focused tests for @Tool-based tool calling.
+
+### Phase 31: Update Integration Module Documentation
+
+**Purpose**: Document new @Tool annotation approach and remove FunctionCallbackRegistry references.
+
+**Tasks**:
+- [T411] Update `ai-enn-memory-gateway-integration/README.md` to reflect @Tool annotation approach
+- [T412] Remove "FunctionCallback Registry" section from README
+- [T413] Add "Using @Tool Annotation" section with examples
+- [T414] Document how to create new tools (add @Component bean with @Tool method)
+- [T415] Add migration notes from FunctionCallbackRegistry to @Tool annotation
+- [T416] Update Spring AI version compatibility table in README
+- [T417] Remove outdated "AI-Implicit" tool invocation section (now native)
+
+**Outcome**: Documentation reflects current @Tool annotation implementation.
+
+### Phase 32: Integration Testing and Validation
+
+**Purpose**: End-to-end validation of @Tool annotation migration.
+
+**Tasks**:
+- [T418] Create integration test: `ToolCallingIntegrationTest.java` in starter module
+- [T419] Annotate with `@SpringBootTest` to load full application context
+- [T420] Test POST `/v1/chat/tool-calling` with "What's the current time?"
+- [T421] Test POST `/v1/chat/tool-calling` with "Calculate 42 * 17"
+- [T422] Test POST `/v1/chat/tool-calling` with general knowledge (no tools called)
+- [T423] Verify response contains `toolCalls` array with correct metadata
+- [T424] Verify tool execution time is tracked (<100ms)
+- [T425] Run integration test: `mvn test -pl ai-enn-memory-gateway-starter`
+
+**Outcome**: End-to-end integration validates @Tool annotation tool calling works.
+
+### Phase 33: Cleanup and Polish
+
+**Purpose**: Remove unused code, imports, and polish the migration.
+
+**Tasks**:
+- [T426] Remove unused imports from ToolCallingAIService.java
+- [T427] Remove unused imports from tool classes
+- [T428] Add JavaDoc comments to simplified ToolCallingAIService
+- [T429] Add @Tool parameter descriptions to tool methods for better AI context
+- [T430] Verify no unused methods in tool classes (remove if any)
+- [T431] Run full build: `mvn clean install -DskipTests`
+- [T432] Run all tests: `mvn test`
+- [T433] Verify all 33 tests (or fewer if removed) pass
+- [T434] Check for code style violations: `mvn checkstyle:check` (if configured)
+- [T435] Generate test coverage: `mvn jacoco:report` and verify >80% coverage
+
+**Outcome**: Clean, polished @Tool annotation migration.
+
+### Phase 34: Update Feature Documentation
+
+**Purpose**: Update spec.md and tasks.md to reflect @Tool migration completion.
+
+**Tasks**:
+- [T436] Update spec.md to remove "AI-Implicit Tool Calling" (now native via @Tool)
+- [T437] Add "Spring AI 1.1.2 @Tool Annotation" section to spec.md technical requirements
+- [T438] Update `spec.md` architecture compliance section to mention @Tool auto-discovery
+- [T439] Update `tasks.md` to mark T369-T435 as completed
+- [T440] Add migration summary to `tasks.md` (Phase 26-34)
+- [T441] Update Spring AI version in `CLAUDE.md` project instructions
+
+**Outcome**: Feature documentation up-to-date with @Tool annotation migration.
+
+## Data Model (Phase 26-34)
+
+**Unchanged**: All DTOs remain the same (backward compatible).
+- `ToolCallingRequest`, `ToolCallingResponse`, `ToolCallResult` existing
+- `DateTimeResponse`, `CalculatorRequest`, `CalculatorResponse` existing
+
+## API Contracts (Phase 26-34)
+
+**Unchanged**: All REST APIs remain the same.
+- `POST /v1/chat/tool-calling` (existing, no change)
+- Request/Response formats identical
+
+## Quickstart Guide for @Tool Annotation (Phase 27)
+
+### Creating a New Tool
+
+1. **Create a @Component bean** in `ai-enn-memory-gateway-integration/src/main/java/com/enn/memory/integration/ai/tool/`:
+
+```java
+package com.enn.memory.integration.ai.tool;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.model.function.FunctionCallback;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
+@Slf4j
+@Component
+public class WeatherTool {
+
+    /**
+     * Get current weather for a location
+     *
+     * @param location City name or location
+     * @return Weather information string
+     */
+    @FunctionTool("Get current weather for a location")
+    public String getCurrentWeather(String location) {
+        log.debug("WeatherTool.getCurrentWeather(location={}) called", location);
+        // Implementation: call weather API or mock response
+        return "Weather in " + location + ": 25°C, Sunny";
+    }
+}
 ```
 
-**List documents**:
-```bash
-curl http://localhost:8080/v1/documents
+2. **No registration needed**: Spring AI auto-discovers @Tool methods in @Component beans.
+
+3. **Test the tool**:
+
+```java
+POST /v1/chat/tool-calling
+{
+  "question": "What's the weather in Shanghai?"
+}
 ```
 
-**Ask a RAG question**:
-```bash
-curl -X POST http://localhost:8080/v1/rag/chat \
-  -H "Content-Type: application/json" \
-  -d '{"question": "What is the termination policy?", "topK": 5}'
+Response will include tool execution:
+```json
+{
+  "answer": "The weather in Shanghai is 25°C and sunny.",
+  "toolCalls": [
+    {
+      "toolName": "getCurrentWeather",
+      "arguments": "{\"location\":\"Shanghai\"}",
+      "result": "Weather in Shanghai: 25°C, Sunny",
+      "executionTimeMs": 45
+    }
+  ]
+}
 ```
 
-**Delete a document**:
-```bash
-curl -X DELETE http://localhost:8080/v1/documents/1
+### Tool Naming Convention
+
+- **Method Name**: Used as tool name in AI model (e.g., `getCurrentWeather`)
+- **@Tool Description**: Tells AI model what the tool does
+- **Parameters**: Method parameters are automatically extracted as tool arguments
+
+### Tool Return Type Support
+
+- **String**: Returns simple text response
+- **POJO**: Returns structured object (auto-serialized to JSON)
+- **void**: No return value (side-effect only, e.g., logging, database write)
+
+## Phase Execution Order & Dependencies
+
+```
+[Phase 26] Update Dependencies (BOM versions)
+    ↓
+[Phase 27] Migrate Tool Classes to @Tool Annotation
+    ↓
+[Phase 28] Refactor ToolCallingAIService (Simplify)
+    ↓
+[Phase 29] Remove FunctionCallbackRegistry
+    ↓
+[Phase 30] Refactor Tests for @Tool Annotation
+    ↓
+[Phase 31] Update Integration Module Documentation
+    ↓
+[Phase 32] Integration Testing and Validation
+    ↓
+[Phase 33] Cleanup and Polish
+    ↓
+[Phase 34] Update Feature Documentation
 ```
 
-## Constitution Re-Check (Post-Design)
+**Parallel Opportunities**:
+- [Phase 31] (Documentation) can run parallel with [Phase 32] (Integration Testing)
+- [Phase 33] (Cleanup) tasks T426-T430 can run parallel
+- [Phase 34] (Feature Documentation) is independent after Phase 32
 
-*Re-verifying constitution compliance after Phase 1 design*
+**Critical Path**:
+- Phase 26 (Dependencies) → Phase 27 (Tools) → Phase 28 (Service) → Phase 30 (Tests) → Phase 32 (Integration)
+- All other phases can run parallel or independently
 
-| Constitution Requirement | Post-Design Verification | Status |
-|-------------------------|--------------------------|--------|
-| Layered Architecture | Web → Service → Integration → Facade/Common/DAL maintained | ✓ PASS |
-| Dependency Direction | No circular dependencies, flow follows direction rules | ✓ PASS |
-| Module Boundaries | Each module has single clear responsibility | ✓ PASS |
-| Java 17 | All code uses Java 17 | ✓ PASS |
-| Maven | Follows existing Maven structure | ✓ PASS |
-| Spring Boot 3.2.5 | Uses existing Spring Boot version | ✓ PASS |
-| MyBatis-Plus | DocumentPO uses MyBatis-Plus annotations, DocumentMapper extends BaseMapper | ✓ PASS |
-| PostgreSQL | Uses PostgreSQL + pgvector | ✓ PASS |
-| Lombok | All PO/DTO use Lombok annotations | ✓ PASS |
-| Package Structure | Follows `com.enn.memory.*` convention | ✓ PASS |
-| File Organization | No CLAUDE.md in subdirectories planned | ✓ PASS |
-| Document Simplification | Single plan.md with all content organized | ✓ PASS |
+## Risk Assessment & Mitigation
 
-**CONCLUSION**: All constitution requirements still satisfied. No violations in design phase.
+### Low Risk (Acceptable)
 
-## Implementation Phases
+| Risk | Impact | Mitigation |
+|------|--------|------------|
+| @Tool annotation not working as expected | Test failures (Phase 30) | Spring AI 1.1.2 is stable, @Tool is documented feature |
+| Tool execution time measurement lost | Performance regression | Re-add timing in handleToolCalls() (Phase 28) |
+| Existing tests fail | Regression | Refactor tests for new approach (Phase 30) |
 
-### Phase A: Setup and Configuration (已通过现有功能完成)
-This phase is complete as the Spring AI ChatModel feature already exists.
+### Medium Risk (Monitor)
 
-### Phase B: Document Management Data Layer (MyBatis-Plus)
-1. Create Document PO with MyBatis-Plus annotations (@TableName, @TableId, @TableField)
-2. Create DocumentMapper extending BaseMapper<DocumentPO> (NO custom XML)
-3. Create document table schema in database
-4. Use QueryWrapper for custom queries in service layer
+| Risk | Impact | Mitigation |
+|------|--------|------------|
+| AI model not calling tools correctly | User experience | Test with real GPT-4/Claude model (Phase 32) |
+| Backward compatibility broken | API changes | DTOs and controllers unchanged, only internal implementation |
 
-### Phase C: RAG Integration Layer
-1. Add Apache Tika and Spring AI VectorStore dependencies
-2. Configure PostgreSQL pgvector VectorStore
-3. Create DocumentParseService (Apache Tika integration)
-4. Create DocumentVectorService (EmbeddingModel + chunking)
-5. Create VectorStoreService (vector operations)
+### No High Risks Identified
 
-### Phase D: RAG Service Layer
-1. Create DocumentCoreService for document management logic
-2. Create RAGChatCoreService for RAG chat logic
-3. Implement async document vectorization
-4. Integrate vector retrieval with ChatModel
+## Success Criteria
 
-### Phase E: Facade Layer
-1. Create RAG DTOs (Request/Response)
-2. Create DocumentSource DTO
-3. Create DocumentStatus enum
-4. Create UploadDocumentRequest
+**Phase 26 (Dependencies)**:
+- [ ] Maven build succeeds with BOM-managed versions
+- [ ] No conflicting Spring AI versions in dependency tree
 
-### Phase F: Web Layer
-1. Create DocumentController (upload, list, delete)
-2. Update ChatController or create RAGChatController
-3. Implement request validation
-4. Implement exception handling
+**Phase 27 (Tool Classes)**:
+- [ ] All 3 tool classes have @Tool annotations on public methods
+- [ ] Tool classes compile without errors
+- [ ] No getName()/getDescription() methods remain
 
-### Phase G: Testing and Polish
-1. Unit tests for document parsing
-2. Unit tests for vectorization
-3. Integration tests for RAG chat
-4. Performance testing for vector retrieval
-5. Add logging and monitoring
-6. Update documentation
+**Phase 28 (Service Simplification)**:
+- [ ] ToolCallingAIService reduced to ~100 LOC
+- [ ] No manual keyword detection code remains
+- [ ] ChatModel tool calling works (via integration test)
 
-## Dependencies to Add
+**Phase 29 (Registry Removal)**:
+- [ ] FunctionCallbackRegistry.java deleted
+- [ ] FunctionCallbackRegistryTest deleted
+- [ ] No registry package references remain
 
-```xml
-<!-- In integration module pom.xml -->
-<dependency>
-    <groupId>org.springframework.ai</groupId>
-    <artifactId>spring-ai-pgvector-store-spring-boot-starter</artifactId>
-</dependency>
-<dependency>
-    <groupId>org.apache.tika</groupId>
-    <artifactId>tika-core</artifactId>
-</dependency>
-<dependency>
-    <groupId>org.apache.tika</groupId>
-    <artifactId>tika-parsers-standard-package</artifactId>
-</dependency>
-```
+**Phase 30 (Tests)**:
+- [ ] Tests pass (target ~5 tests, all green)
+- [ ] Test coverage >80% for ToolCallingAIService
+- [ ] Integration tests validate end-to-end flow
 
-```xml
-<!-- In parent pom.xml dependencyManagement -->
-<dependency>
-    <groupId>org.springframework.ai</groupId>
-    <artifactId>spring-ai-bom</artifactId>
-    <version>1.0.0-M5</version>
-    <type>pom</type>
-    <scope>import</scope>
-</dependency>
-```
+**Phase 31-34 (Documentation, Integration, Polish)**:
+- [ ] README reflects @Tool approach
+- [ ] Integration tests validate POST /v1/chat/tool-calling
+- [ ] Full project builds: `mvn clean install`
+- [ ] Feature documentation updated
+
+**Overall Migration Success**:
+- [ ] Code reduced by ~500 LOC (registry + manual detection)
+- [ ] Tests reduced from 33 to ~5 (simpler approach)
+- [ ] AI-implicit tool invocation works (AI decides which tools to call)
+- [ ] Backward compatible (API unchanged)
+- [ ] Spring AI 1.1.2 BOM manages all versions
+
+## Migration Summary
+
+**From**: Manual FunctionCallbackRegistry + keyword-based tool detection (Phases 19-25, 74 tasks)
+**To**: Native Spring AI 1.1.2 @Tool annotation + ChatModel tool calling (Phases 26-34, 67 tasks)
+
+**Benefits**:
+1. **Less Code**: ~500 LOC removed (no custom registry)
+2. **Simpler Tests**: 33 tests → ~5 tests (test what matters)
+3. **Declarative**: @Tool annotation vs manual registration
+4. **AI-Native**: ChatModel decides tool invocation (no keyword parsing)
+5. **Maintenance**: No registry code to maintain, auto-discovery by Spring AI
+
+**Backward Compatibility**: Full (APIs and DTOs unchanged)
+**Code Quality**: Increased (spring-ai best practices)
+**Risk**: Low (stable Spring AI 1.1.2, well-documented @Tool feature)
+
+---
+
+**Implementation Note**: Follow constitution rules (分层架构, 依赖方向, 文档简化). No CLAUDE.md files in subdirectories. Only plan.md generated for migration planning.

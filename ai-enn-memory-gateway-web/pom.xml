@@ -56,6 +56,12 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- LangGraph4j demo dependencies -->
+        <dependency>
+            <groupId>org.bsc.langgraph4j</groupId>
+            <artifactId>langgraph4j-core</artifactId>
+            <version>1.7.8</version>
+        </dependency>
         <!-- SpringDoc OpenAPI (Swagger) -->
         <dependency>
             <groupId>org.springdoc</groupId>

@@ -69,15 +69,9 @@ public class ChatCoreService {
                 request.getModel(),
                 request.getTemperature(),
                 request.getMaxTokens()
-        ).map(aiResponse -> {
-            // 将 Spring AI 的 ChatResponse 转换为自定义 DTO
-            // 安全地提取流式响应的文本内容
-            String chunkText = "";
-
-            if (aiResponse != null && aiResponse.getResults() != null && !aiResponse.getResults().isEmpty()) {
-                // 从 getResults() 的第一个元素中提取文本
-                chunkText = aiResponse.getResults().get(0).getOutput().getText();
-            }
+        ).map(chunk -> {
+            // 流式响应已经是 String 类型，直接使用
+            String chunkText = chunk != null ? chunk : "";
 
             return ChatResponse.builder()
                     .answer(chunkText)
